@@ -6,6 +6,7 @@ import {
   Box,
   ChevronLeft,
   ChevronRight,
+  FileAudio,
   Home,
   MessageSquare,
   Mic,
@@ -22,6 +23,14 @@ interface SidebarProps {
   recordingState: 'idle' | 'recording' | 'processing';
   storageUsed: number;
   onToggleRecording: () => void;
+  onUploadAudio: (file: File) => void;
+  recordingDurationLabel?: string;
+  recordingError?: string;
+  latestRecordingLabel?: string;
+  processSourceLabel?: string;
+  processingStageLabel?: string;
+  processingStageDetail?: string;
+  processingStageProgress?: number;
 }
 
 const HeadsetIcon = ({ className }: { className?: string }) => (
@@ -35,7 +44,7 @@ const HeadsetIcon = ({ className }: { className?: string }) => (
 
 const navItems: Array<{ id: ViewId; label: string; icon: typeof Home | 'wave' }> = [
   { id: 'dashboard', label: '今日课程', icon: Home },
-  { id: 'notes', label: '知识库', icon: BookOpen },
+  { id: 'notes', label: '知识笔记', icon: BookOpen },
   { id: 'tutor', label: 'AI 导师', icon: MessageSquare },
   { id: 'weakpoints', label: '薄弱点', icon: AlertCircle },
   { id: 'archive', label: '记忆档案', icon: Archive },
@@ -46,15 +55,15 @@ const navItems: Array<{ id: ViewId; label: string; icon: typeof Home | 'wave' }>
 const recordingMeta = {
   idle: {
     label: '开始录音',
-    helper: '点击开始新的课堂采集',
+    helper: '点击后调用浏览器麦克风，生成真实音频片段。',
   },
   recording: {
     label: '结束录音',
-    helper: '再次点击后进入转写阶段',
+    helper: '再次点击后停止采集，并进入处理阶段。',
   },
   processing: {
-    label: '转写处理中',
-    helper: '系统正在生成新笔记和薄弱点',
+    label: '处理中',
+    helper: '已拿到真实音频，正在生成结构化学习结果。',
   },
 };
 
@@ -67,6 +76,14 @@ export default function Sidebar({
   recordingState,
   storageUsed,
   onToggleRecording,
+  onUploadAudio,
+  recordingDurationLabel,
+  recordingError,
+  latestRecordingLabel,
+  processSourceLabel,
+  processingStageLabel,
+  processingStageDetail,
+  processingStageProgress,
 }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
 
@@ -93,7 +110,7 @@ export default function Sidebar({
               </div>
               <div className="min-w-0">
                 <div className="truncate text-lg font-semibold text-sidebar-foreground">SmartNote Stick</div>
-                <div className="text-xs text-muted-foreground">能听懂课的 AI 学习终端</div>
+                <div className="text-xs text-muted-foreground">从真实录音到学习结果的最小闭环</div>
               </div>
             </div>
           )}
@@ -142,7 +159,58 @@ export default function Sidebar({
               <Mic className={`h-4 w-4 ${isRecording ? 'animate-pulse' : ''}`} />
               <span>{currentRecordingMeta.label}</span>
             </button>
+            <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-muted">
+              <FileAudio className="h-4 w-4 text-primary" />
+              <span>导入音频</span>
+              <input
+                type="file"
+                accept="audio/*"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) {
+                    onUploadAudio(file);
+                  }
+                  event.currentTarget.value = '';
+                }}
+              />
+            </label>
             <div className="mt-3 text-xs leading-5 text-muted-foreground">{currentRecordingMeta.helper}</div>
+            {recordingDurationLabel && (
+              <div className="mt-3 rounded-xl bg-primary/5 px-3 py-2 text-xs font-semibold text-primary">
+                当前录音时长：{recordingDurationLabel}
+              </div>
+            )}
+            {latestRecordingLabel && (
+              <div className="mt-3 rounded-xl bg-background px-3 py-2 text-xs text-muted-foreground">
+                最近一次录音：{latestRecordingLabel}
+              </div>
+            )}
+            {processSourceLabel && (
+              <div className="mt-3 rounded-xl bg-comprehension-mint/10 px-3 py-2 text-xs font-semibold text-comprehension-mint">
+                当前处理来源：{processSourceLabel}
+              </div>
+            )}
+            {processingStageLabel && (
+              <div className="mt-3 rounded-xl border border-border bg-card px-3 py-3">
+                <div className="flex items-center justify-between gap-3 text-xs font-semibold text-primary">
+                  <span>{processingStageLabel}</span>
+                  <span>{processingStageProgress ?? 0}%</span>
+                </div>
+                {processingStageDetail && <div className="mt-2 text-xs leading-5 text-muted-foreground">{processingStageDetail}</div>}
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-comprehension-mint via-primary to-accent"
+                    style={{ width: `${processingStageProgress ?? 0}%` }}
+                  />
+                </div>
+              </div>
+            )}
+            {recordingError && (
+              <div className="mt-3 rounded-xl border border-alert-coral/40 bg-alert-coral/10 px-3 py-2 text-xs text-alert-coral">
+                {recordingError}
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex flex-col items-center gap-3 pt-1">
@@ -166,6 +234,21 @@ export default function Sidebar({
             >
               <Mic className={`h-5 w-5 ${isRecording ? 'animate-pulse' : ''}`} />
             </button>
+            <label className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-sidebar-border bg-background text-primary transition-colors hover:bg-muted">
+              <FileAudio className="h-5 w-5" />
+              <input
+                type="file"
+                accept="audio/*"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) {
+                    onUploadAudio(file);
+                  }
+                  event.currentTarget.value = '';
+                }}
+              />
+            </label>
           </div>
         )}
       </div>
@@ -200,10 +283,8 @@ export default function Sidebar({
       {!collapsed && (
         <div className="border-t border-sidebar-border p-4">
           <div className="rounded-2xl bg-primary px-4 py-4 text-primary-foreground">
-            <div className="text-sm font-semibold">MVP 演示闭环</div>
-            <div className="mt-1 text-xs text-primary-foreground/80">
-              录音 → 转写 → 笔记 → 薄弱点 → AI 导师
-            </div>
+            <div className="text-sm font-semibold">当前已完成</div>
+            <div className="mt-1 text-xs text-primary-foreground/80">真实录音、归档与结构化结果回填</div>
           </div>
         </div>
       )}

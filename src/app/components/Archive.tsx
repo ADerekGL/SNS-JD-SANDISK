@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Calendar, Database, Layers, Search, TrendingUp } from 'lucide-react';
-import { CourseSession, MemorySession, NoteItem, TutorMessage, WeakPointItem } from '../study-data';
+import { Calendar, Database, Layers, Mic, Search, TrendingUp } from 'lucide-react';
+import { CourseSession, MemorySession, NoteItem, RecordingArtifact, TutorMessage, WeakPointItem } from '../study-data';
 
 interface ArchiveProps {
   session: CourseSession;
@@ -8,25 +8,38 @@ interface ArchiveProps {
   notes: NoteItem[];
   weakPoints: WeakPointItem[];
   tutorMessages: TutorMessage[];
+  recordings: RecordingArtifact[];
+  processSourceLabel?: string;
+  processingStageInfo?: {
+    label: string;
+    detail: string;
+    progress: number;
+  } | null;
 }
 
 const storageLayerBase = [
   {
     label: '原始音频',
     color: 'var(--deep-space-blue)',
-    description: '完整保存课堂录音，支持精确回放定位。',
+    description: '保存浏览器真实录音结果，作为后续 ASR 与 Dify 工作流的上游输入。',
   },
   {
     label: '结构化知识',
     color: 'var(--comprehension-mint)',
-    description: '由转写结果提炼出的笔记、概念、关键词与知识图谱。',
+    description: '从 transcript 中提炼出的笔记、概念、关键词与复习入口。',
   },
   {
     label: 'AI 记忆',
     color: 'var(--focus-amber)',
-    description: '存储对话历史、学习偏好、薄弱点与自适应策略。',
+    description: '记录对话上下文、薄弱点状态与下一轮辅导建议。',
   },
 ];
+
+const formatDate = (isoDate: string) => {
+  const value = new Date(isoDate);
+  if (Number.isNaN(value.getTime())) return isoDate;
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')} ${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`;
+};
 
 export default function Archive({
   session,
@@ -34,15 +47,23 @@ export default function Archive({
   notes,
   weakPoints,
   tutorMessages,
+  recordings,
+  processSourceLabel,
+  processingStageInfo,
 }: ArchiveProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'completed'>('all');
   const [selectedSessionId, setSelectedSessionId] = useState(sessions[0]?.id ?? '');
 
+  const totalRecordingSize = recordings.reduce((sum, item) => sum + item.sizeBytes, 0);
+
   const storageLayers = [
     {
       ...storageLayerBase[0],
-      size: '4.2 GB',
+      size:
+        totalRecordingSize / (1024 * 1024) > 1024
+          ? `${(totalRecordingSize / (1024 * 1024 * 1024)).toFixed(2)} GB`
+          : `${(totalRecordingSize / (1024 * 1024)).toFixed(1)} MB`,
       usage: session.storageUsed,
     },
     {
@@ -61,10 +82,7 @@ export default function Archive({
     const keyword = search.trim().toLowerCase();
     return sessions.filter((entry) => {
       const matchStatus = statusFilter === 'all' || entry.status === statusFilter;
-      const matchKeyword =
-        !keyword ||
-        entry.subject.toLowerCase().includes(keyword) ||
-        entry.date.toLowerCase().includes(keyword);
+      const matchKeyword = !keyword || entry.subject.toLowerCase().includes(keyword) || entry.date.toLowerCase().includes(keyword);
       return matchStatus && matchKeyword;
     });
   }, [search, sessions, statusFilter]);
@@ -74,23 +92,25 @@ export default function Archive({
     sessions.find((entry) => entry.id === selectedSessionId) ??
     sessions[0];
 
+  const selectedRecording = recordings.find((item) => item.linkedSessionId === selectedSession?.id) ?? recordings[0];
+
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight text-primary sm:text-4xl">记忆档案</h1>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground">
-          按赛事大纲的三层存储逻辑，将课堂音频、结构化知识和 AI 记忆统一归档，形成持续可追踪的学习资产。
+          这里统一管理真实录音、结构化学习结果和 AI 记忆。现在前端已经能生成可归档的录音会话，后端只需要稳定返回 ASR 与 Dify 结果。
         </p>
       </div>
 
-      <div className="mb-8 grid gap-4 sm:grid-cols-3">
+      <div className="mb-8 grid gap-4 sm:grid-cols-4">
         <div className="rounded-[24px] border border-border bg-card p-6" style={{ boxShadow: 'var(--shadow-card)' }}>
           <div className="mb-3 flex items-center gap-3">
             <Calendar className="h-5 w-5 text-primary" />
             <span className="text-xs uppercase tracking-[0.2em] text-muted-foreground">总课时</span>
           </div>
-          <div className="text-3xl font-bold text-primary">24</div>
-          <p className="mt-2 text-sm text-muted-foreground">本月新增 {sessions.filter((item) => item.status === 'active').length + 5} 课时</p>
+          <div className="text-3xl font-bold text-primary">{sessions.length}</div>
+          <p className="mt-2 text-sm text-muted-foreground">当前活动会话 {sessions.filter((item) => item.status === 'active').length} 个</p>
         </div>
         <div className="rounded-[24px] border border-border bg-card p-6" style={{ boxShadow: 'var(--shadow-card)' }}>
           <div className="mb-3 flex items-center gap-3">
@@ -98,7 +118,15 @@ export default function Archive({
             <span className="text-xs uppercase tracking-[0.2em] text-muted-foreground">知识概念</span>
           </div>
           <div className="text-3xl font-bold text-comprehension-mint">{notes.length * 61 + 22}</div>
-          <p className="mt-2 text-sm text-muted-foreground">已掌握 {notes.length * 54 + 19} 个</p>
+          <p className="mt-2 text-sm text-muted-foreground">已生成笔记 {notes.length} 条</p>
+        </div>
+        <div className="rounded-[24px] border border-border bg-card p-6" style={{ boxShadow: 'var(--shadow-card)' }}>
+          <div className="mb-3 flex items-center gap-3">
+            <Mic className="h-5 w-5 text-alert-coral" />
+            <span className="text-xs uppercase tracking-[0.2em] text-muted-foreground">真实录音</span>
+          </div>
+          <div className="text-3xl font-bold text-alert-coral">{recordings.length}</div>
+          <p className="mt-2 text-sm text-muted-foreground">最近一条 {recordings[0]?.durationLabel ?? '暂无'}</p>
         </div>
         <div className="rounded-[24px] border border-border bg-card p-6" style={{ boxShadow: 'var(--shadow-card)' }}>
           <div className="mb-3 flex items-center gap-3">
@@ -106,7 +134,7 @@ export default function Archive({
             <span className="text-xs uppercase tracking-[0.2em] text-muted-foreground">学习效率</span>
           </div>
           <div className="text-3xl font-bold text-accent">+23%</div>
-          <p className="mt-2 text-sm text-muted-foreground">相较上月提升</p>
+          <p className="mt-2 text-sm text-muted-foreground">相比上月提升</p>
         </div>
       </div>
 
@@ -168,21 +196,71 @@ export default function Archive({
       </section>
 
       <section className="mb-8 rounded-[28px] border border-border bg-card p-6" style={{ boxShadow: 'var(--shadow-card)' }}>
-        <h2 className="mb-4 text-xl font-semibold text-primary">AI 记忆摘要</h2>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl bg-background p-4">
-            <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">对话轮次</div>
-            <div className="mt-2 text-2xl font-bold text-primary">{tutorMessages.length}</div>
+        <h2 className="mb-4 text-xl font-semibold text-primary">最新自动分析归档</h2>
+        {processSourceLabel && (
+          <div className="mb-4 inline-flex rounded-full bg-comprehension-mint/10 px-3 py-1 text-xs font-semibold text-comprehension-mint">
+            当前处理来源：{processSourceLabel}
           </div>
-          <div className="rounded-2xl bg-background p-4">
-            <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">薄弱点档案</div>
-            <div className="mt-2 text-2xl font-bold text-alert-coral">{weakPoints.length}</div>
+        )}
+        {processingStageInfo && (
+          <div className="mb-4 rounded-2xl border border-border bg-background p-4">
+            <div className="flex items-center justify-between gap-3 text-sm font-semibold text-primary">
+              <span>{processingStageInfo.label}</span>
+              <span>{processingStageInfo.progress}%</span>
+            </div>
+            <div className="mt-2 text-sm leading-6 text-muted-foreground">{processingStageInfo.detail}</div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-comprehension-mint via-primary to-accent"
+                style={{ width: `${processingStageInfo.progress}%` }}
+              />
+            </div>
           </div>
-          <div className="rounded-2xl bg-background p-4">
-            <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">当前课程状态</div>
-            <div className="mt-2 text-2xl font-bold text-comprehension-mint">{session.statusLabel}</div>
+        )}
+        {recordings.length > 0 ? (
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="rounded-2xl bg-background p-5">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-semibold text-primary">{formatDate(recordings[0].createdAt)}</div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {recordings[0].mimeType} · {recordings[0].sizeLabel}
+                  </div>
+                </div>
+                <span className="rounded-full border border-accent px-3 py-1 text-xs font-semibold text-accent">
+                  {recordings[0].status === 'completed' ? '已完成' : recordings[0].status}
+                </span>
+              </div>
+              <div className="mb-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">ASR transcript</div>
+              <div className="rounded-2xl border border-border bg-card p-4 text-sm leading-6 text-muted-foreground">
+                {recordings[0].transcriptPreview}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-background p-5">
+              <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">录音摘要</div>
+              <div className="mt-3 space-y-3 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-muted-foreground">处理链路</span>
+                  <span className="font-semibold text-primary">{processSourceLabel ?? '待处理'}</span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-muted-foreground">时长</span>
+                  <span className="font-semibold text-primary">{recordings[0].durationLabel}</span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-muted-foreground">关联笔记</span>
+                  <span className="font-semibold text-primary">{recordings[0].linkedNoteId ?? '待生成'}</span>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-muted-foreground">关联会话</span>
+                  <span className="font-semibold text-primary">{recordings[0].linkedSessionId ?? '待生成'}</span>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="text-sm text-muted-foreground">还没有真实录音归档。</div>
+        )}
       </section>
 
       <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -233,13 +311,17 @@ export default function Archive({
                       <h3 className="text-lg font-semibold text-primary">{entry.subject}</h3>
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                         <span>{entry.date}</span>
-                        <span className="hidden sm:inline">•</span>
+                        <span className="hidden sm:inline">·</span>
                         <span>{entry.duration}</span>
-                        <span className="hidden sm:inline">•</span>
+                        <span className="hidden sm:inline">·</span>
                         <span>{entry.concepts} 个概念</span>
                       </div>
                     </div>
-                    <span className={`self-start rounded-full border px-3 py-1 text-xs font-semibold ${entry.status === 'active' ? 'border-accent text-accent' : 'border-border text-muted-foreground'}`}>
+                    <span
+                      className={`self-start rounded-full border px-3 py-1 text-xs font-semibold ${
+                        entry.status === 'active' ? 'border-accent text-accent' : 'border-border text-muted-foreground'
+                      }`}
+                    >
                       {entry.status === 'active' ? '最新' : '已归档'}
                     </span>
                   </div>
@@ -271,6 +353,14 @@ export default function Archive({
                   笔记 {notes.length} 条 · 薄弱点 {weakPoints.length} 条 · 导师消息 {tutorMessages.length} 条
                 </div>
               </div>
+              {selectedRecording && (
+                <div className="rounded-2xl bg-background p-4">
+                  <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">原始音频</div>
+                  <div className="mt-2 text-muted-foreground">
+                    {selectedRecording.durationLabel} · {selectedRecording.sizeLabel}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="mt-4 text-sm text-muted-foreground">暂无会话数据。</div>

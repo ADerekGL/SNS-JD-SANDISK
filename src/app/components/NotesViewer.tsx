@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Clock, Search, Tag, Volume2 } from 'lucide-react';
-import { NoteItem, WeakPointItem } from '../study-data';
+import { MemorySession, NoteItem, RecordingArtifact, WeakPointItem } from '../study-data';
 
 interface NotesViewerProps {
   notes: NoteItem[];
   selectedNoteId: string;
   lastPlayedNoteId: string;
   weakPoints: WeakPointItem[];
+  sessions: MemorySession[];
+  recordings: RecordingArtifact[];
   onSelectNote: (noteId: string) => void;
   onPlayNote: (noteId: string) => void;
   onReviewNote: (weakPointId: string) => void;
@@ -34,25 +36,35 @@ export default function NotesViewer({
   selectedNoteId,
   lastPlayedNoteId,
   weakPoints,
+  sessions,
+  recordings,
   onSelectNote,
   onPlayNote,
   onReviewNote,
 }: NotesViewerProps) {
   const [search, setSearch] = useState('');
   const [showWeakOnly, setShowWeakOnly] = useState(false);
+  const [selectedSessionId, setSelectedSessionId] = useState('all');
+
+  const getSessionIdForNote = (noteId: string) => recordings.find((item) => item.linkedNoteId === noteId)?.linkedSessionId;
+  const getSessionForNote = (noteId: string) => sessions.find((item) => item.id === getSessionIdForNote(noteId));
 
   const filteredNotes = useMemo(() => {
     const keyword = search.trim().toLowerCase();
+
     return notes.filter((note) => {
+      const linkedSessionId = getSessionIdForNote(note.id);
+      const matchesSession = selectedSessionId === 'all' || linkedSessionId === selectedSessionId;
       const matchesWeak = !showWeakOnly || note.weak;
       const matchesSearch =
         !keyword ||
         note.title.toLowerCase().includes(keyword) ||
         note.content.toLowerCase().includes(keyword) ||
         note.keywords.some((item) => item.toLowerCase().includes(keyword));
-      return matchesWeak && matchesSearch;
+
+      return matchesSession && matchesWeak && matchesSearch;
     });
-  }, [notes, search, showWeakOnly]);
+  }, [notes, recordings, search, selectedSessionId, showWeakOnly]);
 
   const selectedNote = filteredNotes.find((note) => note.id === selectedNoteId) ?? notes.find((note) => note.id === selectedNoteId);
 
@@ -61,13 +73,11 @@ export default function NotesViewer({
       <div className="min-w-0 flex-1">
         <div className="mx-auto max-w-4xl">
           <div className="mb-8">
-            <h1 className="text-3xl font-bold tracking-tight text-primary sm:text-4xl">结构化笔记：高级数据结构</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-primary sm:text-4xl">结构化笔记</h1>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
-              <span>2026年5月29日</span>
-              <span className="hidden sm:inline">•</span>
-              <span>1小时42分钟</span>
-              <span className="hidden sm:inline">•</span>
-              <span>{filteredNotes.length} / {notes.length} 个知识片段</span>
+              <span>当前共 {notes.length} 条笔记</span>
+              <span className="hidden sm:inline">·</span>
+              <span>筛选后显示 {filteredNotes.length} 条</span>
             </div>
           </div>
 
@@ -92,6 +102,30 @@ export default function NotesViewer({
                 仅看需复习
               </button>
             </div>
+
+            <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => setSelectedSessionId('all')}
+                className={`shrink-0 rounded-2xl px-4 py-2 text-xs font-semibold transition-colors ${
+                  selectedSessionId === 'all' ? 'bg-primary text-primary-foreground' : 'border border-border bg-background text-foreground'
+                }`}
+              >
+                全部 session
+              </button>
+              {sessions.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSelectedSessionId(item.id)}
+                  className={`shrink-0 rounded-2xl px-4 py-2 text-xs font-semibold transition-colors ${
+                    selectedSessionId === item.id ? 'bg-primary text-primary-foreground' : 'border border-border bg-background text-foreground'
+                  }`}
+                >
+                  {item.subject}
+                </button>
+              ))}
+            </div>
           </div>
 
           {selectedNote && (
@@ -103,6 +137,7 @@ export default function NotesViewer({
           <div className="space-y-6">
             {filteredNotes.map((note) => {
               const linkedWeakPoint = weakPoints.find((point) => point.linkedNoteId === note.id);
+              const linkedSession = getSessionForNote(note.id);
               const isSelected = selectedNoteId === note.id;
               const isPlaying = lastPlayedNoteId === note.id;
 
@@ -122,6 +157,7 @@ export default function NotesViewer({
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         {note.weak && <span className="rounded-full border border-alert-coral px-3 py-1 text-xs font-semibold text-alert-coral">需要复习</span>}
                         {isSelected && <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">当前选中</span>}
+                        {linkedSession && <span className="rounded-full bg-background px-3 py-1 text-xs font-semibold text-muted-foreground">Session: {linkedSession.subject}</span>}
                         <span className="rounded-full bg-background px-3 py-1 text-xs font-semibold text-muted-foreground">知识密度 {(note.density * 100).toFixed(0)}%</span>
                       </div>
                     </div>
@@ -138,7 +174,7 @@ export default function NotesViewer({
                     </button>
                   </div>
 
-                  <p className="text-[15px] leading-7 text-foreground">{highlightKeywords(note.content, note.keywords)}</p>
+                  <div className="whitespace-pre-wrap text-[15px] leading-7 text-foreground">{highlightKeywords(note.content, note.keywords)}</div>
 
                   <div className="mt-5 flex flex-wrap items-center gap-2">
                     <Tag className="h-4 w-4 text-muted-foreground" />
@@ -159,7 +195,7 @@ export default function NotesViewer({
                         onClick={() => onReviewNote(linkedWeakPoint.id)}
                         className="rounded-2xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                       >
-                        进入针对性辅导
+                        进入针对性复习
                       </button>
                     </div>
                   )}

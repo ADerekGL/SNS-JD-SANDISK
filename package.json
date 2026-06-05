@@ -5,7 +5,11 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "dev": "vite"
+    "dev": "vite",
+    "mock:audio": "node scripts/audio-process-mock-server.mjs",
+    "proxy:audio-dify": "node scripts/audio-dify-proxy-server.mjs",
+    "proxy:dify-text": "node scripts/dify-text-proxy-server.mjs",
+    "proxy:tutor-chat": "node scripts/tutor-chat-proxy-server.mjs"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",
