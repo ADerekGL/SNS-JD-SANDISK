@@ -250,12 +250,12 @@ export default function Dashboard({
         </div>
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
           <div className="rounded-2xl bg-background p-5 text-center">
-            <div className="text-3xl font-bold text-comprehension-mint">127</div>
-            <div className="mt-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">已掌握概念</div>
+            <div className="text-3xl font-bold text-comprehension-mint">{stats.weakMastered}</div>
+            <div className="mt-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">已掌握薄弱点</div>
           </div>
           <div className="rounded-2xl bg-background p-5 text-center">
-            <div className="text-3xl font-bold text-accent">{stats.weakReviewing + 47}</div>
-            <div className="mt-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">学习中</div>
+            <div className="text-3xl font-bold text-accent">{stats.weakReviewing}</div>
+            <div className="mt-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">复习中</div>
           </div>
           <div className="rounded-2xl bg-background p-5 text-center">
             <div className="text-3xl font-bold text-alert-coral">{stats.weakDetected}</div>

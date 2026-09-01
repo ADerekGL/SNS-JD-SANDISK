@@ -50,7 +50,9 @@ interface RemoteAudioProcessResponse {
   success?: boolean;
   session_id?: number;
   course_id?: number;
+  /** 规范字段：清洗后的转写文本。旧字段 clean_text 保留兼容。 */
   clean_text?: string;
+  clean_transcript?: string;
   subject?: string;
   transcript?: string;
   transcriptPreview?: string;
@@ -205,6 +207,7 @@ const normalizeRemoteResult = (
     subject: payload.subject?.trim() || noteTitle || fallback.subject,
     transcriptPreview:
       payload.clean_text?.trim() ||
+      payload.clean_transcript?.trim() ||
       payload.transcriptPreview?.trim() ||
       payload.transcript?.trim() ||
       fallback.transcriptPreview,

@@ -14,7 +14,7 @@ interface TutorChatResponse {
   error?: string;
 }
 
-const TUTOR_CHAT_URL = import.meta.env.VITE_TUTOR_CHAT_URL?.trim() || 'http://127.0.0.1:8003/api/tutor/chat';
+const TUTOR_CHAT_URL = import.meta.env.VITE_TUTOR_CHAT_URL?.trim() || 'http://127.0.0.1:8000/api/tutor/chat';
 
 const buildLocalAnswer = (question: string, context: TutorChatContext) => {
   const topic = context.weakPoint?.concept || context.note?.title || context.session?.subject || '当前课程内容';

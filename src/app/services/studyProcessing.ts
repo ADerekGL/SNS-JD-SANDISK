@@ -39,7 +39,7 @@ interface StudyProcessResponse {
   error?: string;
 }
 
-const STUDY_PROCESS_URL = import.meta.env.VITE_STUDY_PROCESS_URL?.trim() || 'http://127.0.0.1:8001/api/study/process-text';
+const STUDY_PROCESS_URL = import.meta.env.VITE_STUDY_PROCESS_URL?.trim() || 'http://127.0.0.1:8000/api/study/process-text';
 
 const compactLines = (values: Array<string | undefined>) =>
   values

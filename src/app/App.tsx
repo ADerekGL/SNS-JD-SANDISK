@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Menu } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router';
 import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
 import NotesViewer from './components/NotesViewer';
@@ -36,7 +37,22 @@ const viewMeta: Record<ViewId, { title: string; subtitle: string }> = {
   weakpoints: { title: '薄弱点', subtitle: '自动识别的知识漏洞与复习建议' },
   archive: { title: '记忆档案', subtitle: '原始音频、结构化知识与学习记忆归档' },
   geometry: { title: '几何实验室', subtitle: '空间认知增强训练模块' },
-  aiteacher: { title: 'AI 外教', subtitle: '实时互动与语言训练' },
+  aiteacher: { title: 'AI 外教', subtitle: '实时语音陪练与自适应反馈（规划中）' },
+};
+
+const viewPath: Record<ViewId, string> = {
+  dashboard: '/',
+  notes: '/notes',
+  tutor: '/tutor',
+  weakpoints: '/weakpoints',
+  archive: '/archive',
+  geometry: '/geometry',
+  aiteacher: '/aiteacher',
+};
+
+const pathToView = (pathname: string): ViewId => {
+  const match = (Object.keys(viewPath) as ViewId[]).find((view) => viewPath[view] === pathname);
+  return match ?? 'dashboard';
 };
 
 const createTutorReply = (question: string, focus: WeakPointItem | undefined) => {
@@ -161,7 +177,9 @@ const getAudioDurationSeconds = (file: File) =>
 
 export default function App() {
   const initialState = useMemo(loadInitialState, []);
-  const [activeView, setActiveView] = useState<ViewId>('dashboard');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [activeView, setActiveView] = useState<ViewId>(() => pathToView(location.pathname));
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [recordingState, setRecordingState] = useState<RecordingState>('idle');
   const [session, setSession] = useState<CourseSession>(initialState.session);
@@ -262,6 +280,7 @@ export default function App() {
   const handleNavigate = (view: ViewId) => {
     setActiveView(view);
     setMobileNavOpen(false);
+    navigate(viewPath[view]);
   };
 
   const handleRevealReviewCard = (messageId: string) => {
@@ -433,7 +452,7 @@ export default function App() {
     });
     setRecordingDurationSeconds(0);
     setRecordingState('idle');
-    setActiveView('archive');
+    handleNavigate('archive');
     window.setTimeout(() => {
       setProcessingStageInfo(null);
     }, 1800);
@@ -572,7 +591,7 @@ export default function App() {
     if (linkedSessionId) {
       setSelectedTutorSessionId(linkedSessionId);
     }
-    setActiveView('tutor');
+    handleNavigate('tutor');
   };
 
   const handleTutorSubmit = async (question: string) => {
@@ -618,12 +637,31 @@ export default function App() {
 
   const handleOpenPath = (weakPointId: string) => {
     setFocusedWeakPointId(weakPointId);
-    setActiveView('weakpoints');
+    handleNavigate('weakpoints');
   };
 
   const handleMarkWeakPointMastered = (weakPointId: string) => {
     updateWeakPointStatus(weakPointId, 'mastered');
     setSession((prev) => ({ ...prev, progress: Math.min(100, prev.progress + 3) }));
+  };
+
+  const handleAddWeakPoint = (concept: string, description: string) => {
+    const now = new Date();
+    const idSuffix = `${now.getTime()}`;
+    const exists = weakPoints.some((item) => item.concept === concept);
+    if (exists) return;
+    const newWeakPoint: WeakPointItem = {
+      id: `weak-geo-${idSuffix}`,
+      concept,
+      description,
+      timestamp: selectedNote?.time ?? '00:08:16',
+      confidence: 0.7,
+      status: 'detected',
+      attempts: 0,
+      linkedNoteId: selectedNoteId,
+    };
+    setWeakPoints((prev) => [newWeakPoint, ...prev]);
+    setFocusedWeakPointId(newWeakPoint.id);
   };
 
   const handleResetData = () => {
@@ -643,7 +681,7 @@ export default function App() {
     setRecordingError('');
     setProcessSourceLabel('本地回退');
     setProcessingStageInfo(null);
-    setActiveView('dashboard');
+    handleNavigate('dashboard');
   };
 
   const applyStudyResult = (
@@ -803,7 +841,7 @@ export default function App() {
       progress: 100,
     });
     setTranscriptProcessing(false);
-    setActiveView('archive');
+    handleNavigate('archive');
     window.setTimeout(() => {
       setProcessingStageInfo(null);
     }, 1800);
@@ -822,7 +860,7 @@ export default function App() {
       case 'archive':
         return <Archive session={session} sessions={memorySessions} notes={notes} weakPoints={weakPoints} tutorMessages={tutorMessages} recordings={recordings} processSourceLabel={processSourceLabel} processingStageInfo={processingStageInfo} />;
       case 'geometry':
-        return <GeometryLabRevised sessionTitle={session.title} focusedWeakPoint={focusedWeakPoint?.concept} relatedNoteTime={selectedNote?.time} />;
+        return <GeometryLabRevised sessionTitle={session.title} focusedWeakPoint={focusedWeakPoint?.concept} relatedNoteTime={selectedNote?.time} weakPointConcepts={weakPoints.map((item) => item.concept)} onAddWeakPoint={handleAddWeakPoint} onNavigateToWeakPoints={() => handleNavigate('weakpoints')} />;
       case 'aiteacher':
         return <AITeacherV3 sessionTitle={session.title} focusedWeakPoint={focusedWeakPoint?.concept} sourceNoteTitle={selectedNote?.title} />;
       default:

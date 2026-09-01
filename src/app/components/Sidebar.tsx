@@ -49,7 +49,7 @@ const navItems: Array<{ id: ViewId; label: string; icon: typeof Home | 'wave' }>
   { id: 'weakpoints', label: '薄弱点', icon: AlertCircle },
   { id: 'archive', label: '记忆档案', icon: Archive },
   { id: 'geometry', label: '几何实验室', icon: Box },
-  { id: 'aiteacher', label: 'AI 外教', icon: 'wave' },
+  { id: 'aiteacher', label: 'AI 外教 · 规划中', icon: 'wave' },
 ];
 
 const recordingMeta = {
